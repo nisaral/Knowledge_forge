@@ -1,0 +1,100 @@
+{
+  "id": "linear-algebra",
+  "name": "Linear algebra for ML",
+  "description": "The linear algebra behind machine learning: vectors, matrices, matrix multiplication, determinants, eigenvalues, SVD and PCA.",
+  "style": "first_principles",
+  "sources": [
+    {
+      "type": "web",
+      "url": "https://en.wikipedia.org/wiki/Linear_algebra"
+    },
+    {
+      "type": "web",
+      "url": "https://en.wikipedia.org/wiki/Vector_(mathematics_and_physics)"
+    },
+    {
+      "type": "web",
+      "url": "https://en.wikipedia.org/wiki/Dot_product"
+    },
+    {
+      "type": "web",
+      "url": "https://en.wikipedia.org/wiki/Matrix_(mathematics)"
+    },
+    {
+      "type": "web",
+      "url": "https://en.wikipedia.org/wiki/Transpose"
+    },
+    {
+      "type": "web",
+      "url": "https://en.wikipedia.org/wiki/Matrix_multiplication"
+    },
+    {
+      "type": "web",
+      "url": "https://en.wikipedia.org/wiki/Determinant"
+    },
+    {
+      "type": "web",
+      "url": "https://en.wikipedia.org/wiki/Eigenvalues_and_eigenvectors"
+    },
+    {
+      "type": "web",
+      "url": "https://en.wikipedia.org/wiki/Singular_value_decomposition"
+    },
+    {
+      "type": "web",
+      "url": "https://en.wikipedia.org/wiki/Principal_component_analysis"
+    },
+    {
+      "type": "web",
+      "url": "https://en.wikipedia.org/wiki/Rank_(linear_algebra)"
+    }
+  ],
+  "prerequisites": [
+    {
+      "concept": "Dot product",
+      "requires": [
+        "Vector"
+      ]
+    },
+    {
+      "concept": "Transpose",
+      "requires": [
+        "Matrix"
+      ]
+    },
+    {
+      "concept": "Matrix multiplication",
+      "requires": [
+        "Matrix",
+        "Dot product"
+      ]
+    },
+    {
+      "concept": "Determinant",
+      "requires": [
+        "Matrix"
+      ]
+    },
+    {
+      "concept": "Eigenvalue",
+      "requires": [
+        "Matrix multiplication"
+      ]
+    },
+    {
+      "concept": "Singular value decomposition",
+      "requires": [
+        "Matrix",
+        "Eigenvalue",
+        "Transpose"
+      ]
+    },
+    {
+      "concept": "Principal component analysis",
+      "requires": [
+        "Singular value decomposition",
+        "Eigenvalue"
+      ]
+    }
+  ]
+}
