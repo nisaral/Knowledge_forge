@@ -145,6 +145,18 @@ LLM_PROVIDER=ollama python app.py
 
 Generation and embeddings then go to `OLLAMA_URL` (default `http://localhost:11434`) and nothing else is called. `nomic-embed-text` returns 768-dimensional vectors, which matches the default `EMBED_DIM`. If you pick another embedding model, set `EMBED_DIM` to its size; a mismatch stops with a message that names the right value. Embeddings from different models can't be mixed, so re-add your sources after switching provider. Audio, video, image and scanned-PDF ingestion use Gemini's file API and are not available with local models. `/api/ready` reports whether Ollama is reachable and whether both models are pulled.
 
+### Local models in Docker Compose
+
+No API key needed. From a fresh clone:
+
+```bash
+LLM_PROVIDER=ollama docker compose --profile local up -d
+docker compose --profile local exec ollama ollama pull qwen2.5:7b
+docker compose --profile local exec ollama ollama pull nomic-embed-text
+```
+
+The `local` profile starts an `ollama` service next to the app (Qdrant and Redis start either way). The app is told `LLM_PROVIDER=ollama` and `OLLAMA_URL=http://ollama:11434`, so generation and embeddings stay inside the Compose network and nothing leaves your machine. Models are kept in a named `ollama_data` volume, so you only pull them once. Once both pulls finish, the Learn loop works with no restart and no API key. Without the profile (`docker compose up`) the app runs exactly as before on Gemini. Stop everything, Ollama included, with `docker compose --profile local down`.
+
 ## Setup
 
 Requires Python 3.10–3.12 and either a [Gemini API key](https://aistudio.google.com/) or [local models](#local-models).
