@@ -41,7 +41,7 @@ def test_validate_and_list(pack_dir):
 def test_shipped_packs_are_valid(monkeypatch):
     monkeypatch.delenv("PACKS_DIR", raising=False)
     shipped = packs.list_packs()
-    assert {p["id"] for p in shipped} >= {"ml-fundamentals", "upsc-polity", "paper-reading"}
+    assert {p["id"] for p in shipped} >= {"ml-fundamentals", "upsc-polity", "paper-reading", "sample-neural-nets"}
     for p in shipped:
         assert p["sources"] > 0 and p["prerequisites"] > 0
 

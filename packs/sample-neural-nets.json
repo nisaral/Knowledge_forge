@@ -1,0 +1,67 @@
+{
+  "id": "sample-neural-nets",
+  "name": "Sample: how neural networks learn",
+  "description": "Four short notes to try the tutor with: loss, gradients, backpropagation, gradient descent and overfitting. Nothing is downloaded.",
+  "style": "first_principles",
+  "sources": [
+    {
+      "type": "text",
+      "title": "Sample note 1: loss and gradients",
+      "text": "A neural network learns by changing numbers called weights. A loss function measures how far the network's predictions are from the targets, so lower loss means better predictions. For example, mean squared error averages the squared difference between each prediction and its target. The gradient is the vector of partial derivatives of the loss with respect to every weight. It points in the direction where the loss rises fastest, so moving the weights the opposite way lowers the loss."
+    },
+    {
+      "type": "text",
+      "title": "Sample note 2: the chain rule and backpropagation",
+      "text": "A network is a composition of layers: the output of one layer is the input of the next. The chain rule from calculus says that the derivative of a composition is the product of the derivatives of its parts. Backpropagation is the chain rule applied from the output layer back to the input. Each layer takes the gradient passed back to it, multiplies it by its own local derivative, and passes the result to the layer before. Because that work is reused, one backward pass gives the gradient for every weight."
+    },
+    {
+      "type": "text",
+      "title": "Sample note 3: gradient descent",
+      "text": "Gradient descent updates each weight by subtracting the gradient multiplied by the learning rate. The learning rate sets the size of the step: too large and the loss can jump around or diverge, too small and training is very slow. Stochastic gradient descent estimates the gradient from a small random batch of examples instead of the whole dataset. Each step is noisier but much cheaper, so training moves faster."
+    },
+    {
+      "type": "text",
+      "title": "Sample note 4: overfitting and regularization",
+      "text": "Overfitting happens when a model learns the noise in its training data and does worse on new data. The usual sign is that training loss keeps falling while validation loss starts to rise. Regularization is any change meant to reduce overfitting. Weight decay penalises large weights, dropout switches off random units during training, and early stopping ends training when validation loss stops improving."
+    }
+  ],
+  "prerequisites": [
+    {
+      "concept": "Gradient",
+      "requires": [
+        "Loss function"
+      ]
+    },
+    {
+      "concept": "Backpropagation",
+      "requires": [
+        "Chain rule",
+        "Gradient"
+      ]
+    },
+    {
+      "concept": "Gradient descent",
+      "requires": [
+        "Gradient"
+      ]
+    },
+    {
+      "concept": "Stochastic gradient descent",
+      "requires": [
+        "Gradient descent"
+      ]
+    },
+    {
+      "concept": "Overfitting",
+      "requires": [
+        "Loss function"
+      ]
+    },
+    {
+      "concept": "Regularization",
+      "requires": [
+        "Overfitting"
+      ]
+    }
+  ]
+}

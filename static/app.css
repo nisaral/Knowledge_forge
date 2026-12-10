@@ -493,6 +493,7 @@ hr{border:0;border-top:1px solid var(--border)}
 .q-missing ul{margin:4px 0 0 18px}
 .x-spacer{display:inline-block;width:24px}
 .lesson-example p{margin:0}
+.sample-btn{align-self:center;margin:6px 0}
 
 /* ── Learn: an editorial study sheet ───────────────────────────────────── */
 .learn-grid{grid-template-columns:minmax(0,1fr) 320px;gap:28px}

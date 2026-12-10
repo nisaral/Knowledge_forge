@@ -716,6 +716,7 @@
     });
     box.replaceChildren(...[...recent, ...base].slice(0, 4).map(([label, prompt]) =>
       el("button", { class: "chip", type: "button", "data-prompt": prompt }, icon("chat-q"), label)));
+    $$("[data-sample]").forEach((b) => { b.hidden = state.sources.length > 0; });
     $("#chat-empty p").textContent = state.sources.length
       ? `Answers are grounded in your ${state.sources.length} source${state.sources.length === 1 ? "" : "s"} and cite the passages they use.`
       : "Add a link, notes or a file in the sidebar, then ask questions. Answers cite the passages they use.";
@@ -1114,6 +1115,18 @@
   /* Shared helpers for the feature scripts (crawl.js, search.js, create.js, graph.js). */
   /** replaceChildren that skips null/undefined, so optional parts of a view can be written inline. */
   const fill = (node, ...kids) => node.replaceChildren(...kids.flat().filter((k) => k != null));
+  // One click from an empty knowledge base to a study plan, using the bundled sample pack.
+  $$("[data-sample]").forEach((btn) => btn.addEventListener("click", async () => {
+    setLoading(btn, true);
+    try {
+      const r = await api("/api/packs/install", { method: "POST", body: { id: "sample-neural-nets" } });
+      if (!r.added && r.failed) throw new Error(r.sources.find((s) => s.error).error);
+      await refreshSources();
+      showView("learn");
+    } catch (err) { toast(err.message, "error"); }
+    finally { setLoading(btn, false); }
+  }));
+
   window.KF = {
     $, $$, el, icon, fill, api, toast, escapeHtml, renderMarkdown, setLoading, download, slug, copyText, displayName,
     showView, renderMermaid, exportPng, refreshSources, state, typing,

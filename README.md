@@ -47,7 +47,7 @@ from, and why each item is in today's block. You can correct the order, and expo
 
 The screenshots use a demo server with a mocked model, so the answers in them are illustrative.
 
-**Live demo:** [knowledge-forge.onrender.com](https://knowledge-forge.onrender.com) (Render free tier: the first load may take about 60 seconds while the server wakes up, and the shared demo can hit Gemini rate limits).
+**Live demo:** [knowledge-forge.onrender.com](https://knowledge-forge.onrender.com). Click **Try it with sample notes** to go straight to a study plan (Render free tier: the first load may take about 60 seconds while the server wakes up, and the shared demo can hit Gemini rate limits).
 
 ## 30-second quickstart (Docker)
 
