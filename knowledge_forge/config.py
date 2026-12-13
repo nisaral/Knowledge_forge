@@ -77,8 +77,8 @@ class Settings:
     ollama_model: str = "qwen2.5:7b"
     ollama_embed_model: str = "nomic-embed-text"
     embed_model: str = "models/gemini-embedding-001"
-    embed_fallback_models: tuple[str, ...] = ("models/gemini-embedding-001", "models/text-embedding-004")
-    gen_model: str = "gemini-2.0-flash"
+    embed_fallback_models: tuple[str, ...] = ("models/gemini-embedding-001",)
+    gen_model: str = "gemini-3.6-flash"
     embed_dim: int = 768
     llm_temperature: float = 0.3
     llm_max_output_tokens: int = 0  # 0 = model default
@@ -241,9 +241,9 @@ class Settings:
             gemini_api_key=_str_env("GEMINI_API_KEY") or _str_env("GOOGLE_API_KEY"),
             cors_origins=cors,
             embed_model=_str_env("EMBED_MODEL", "models/gemini-embedding-001"),
-            gen_model=_str_env("GEN_MODEL", "gemini-2.0-flash"),
+            gen_model=_str_env("GEN_MODEL", "gemini-3.6-flash"),
             embed_fallback_models=_list_env(
-                "EMBED_FALLBACK_MODELS", "models/gemini-embedding-001,models/text-embedding-004"
+                "EMBED_FALLBACK_MODELS", "models/gemini-embedding-001"
             ),
             embed_dim=_int_env("EMBED_DIM", 768, minimum=8),
             llm_temperature=min(2.0, max(0.0, _float_env("LLM_TEMPERATURE", 0.3))),

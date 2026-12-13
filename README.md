@@ -186,7 +186,7 @@ All settings come from environment variables. `.env.example` lists them all.
 | `GEMINI_API_KEY` | – | Required unless `LLM_PROVIDER=ollama` (`GOOGLE_API_KEY` is also accepted) |
 | `LLM_PROVIDER` | `gemini` | `ollama` runs generation and embeddings on a local Ollama server |
 | `OLLAMA_URL` / `OLLAMA_MODEL` / `OLLAMA_EMBED_MODEL` | `http://localhost:11434` / `qwen2.5:7b` / `nomic-embed-text` | Used when `LLM_PROVIDER=ollama` |
-| `GEN_MODEL` / `EMBED_MODEL` | `gemini-2.0-flash` / `models/gemini-embedding-001` | |
+| `GEN_MODEL` / `EMBED_MODEL` | `gemini-3.6-flash` / `models/gemini-embedding-001` | |
 | `EMBED_DIM` | `768` | |
 | `CHUNK_SIZE` / `CHUNK_OVERLAP` | `400` / `50` | In words |
 | `SEMANTIC_WEIGHT` / `BM25_WEIGHT` | `0.7` / `0.3` | Fusion weights |
@@ -201,7 +201,7 @@ All settings come from environment variables. `.env.example` lists them all.
 | `ALLOW_PRIVATE_URLS` | `false` | Leave off unless you trust every user |
 | `CORS_ORIGINS` | – | Comma-separated; CORS is off when this is empty |
 | `MIN_RELEVANCE` | `0.0` | Drop fused hits scoring below this (0–1) |
-| `EMBED_FALLBACK_MODELS` | `models/gemini-embedding-001,models/text-embedding-004` | Comma-separated embedding models to try if `EMBED_MODEL` is unavailable |
+| `EMBED_FALLBACK_MODELS` | `models/gemini-embedding-001` | Comma-separated embedding models to try if `EMBED_MODEL` is unavailable |
 | `LLM_TEMPERATURE` / `LLM_MAX_OUTPUT_TOKENS` | `0.3` / `0` (model default) | |
 | `GEMINI_TIMEOUT_SECONDS` | `60` | Per-request timeout for Gemini calls |
 | `LLM_MAX_RETRIES` / `LLM_RETRY_BASE_SECONDS` / `LLM_RETRY_MAX_SECONDS` | `3` / `1.0` / `8.0` | Exponential backoff with jitter on 408/429/5xx and timeouts |
