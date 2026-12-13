@@ -76,13 +76,15 @@ def is_retryable(exc: BaseException) -> bool:
 def translate_error(exc: BaseException, what: str) -> Exception:
     """Map an SDK exception to a user-safe domain error (never echoes secrets)."""
     status = _status_of(exc)
-    if status in (401, 403):
+    # Gemini reports a bad or expired key as HTTP 400, so look at the reason too (but never echo it).
+    if status in (401, 403) or (status == 400 and "api key" in str(exc).lower()):
         return ConfigurationError("Gemini rejected the API key. Check GEMINI_API_KEY and its permissions.")
     if status == 429:
         return RateLimitError("Gemini rate limit reached. Wait a moment and try again.")
     if status == 404:
         return LLMError(f"The configured Gemini model for {what} was not found. Check GEN_MODEL/EMBED_MODEL.")
-    return LLMError(f"Gemini {what} failed. Please try again.")
+    code = f" (HTTP {status})" if status else ""
+    return LLMError(f"Gemini {what} failed{code}. Please try again.")
 
 
 def with_retries(fn: Callable[[], T], what: str, attempts: int | None = None) -> T:
