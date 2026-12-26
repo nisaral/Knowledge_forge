@@ -35,7 +35,7 @@ from knowledge_forge import create as create_mod
 from knowledge_forge import graph as graph_mod
 from knowledge_forge import ollama as ollama_mod
 from knowledge_forge import packs as packs_mod
-from knowledge_forge.cache import redis_health_check
+from knowledge_forge.cache import redis_health_check, try_rate_limit
 from knowledge_forge.chunking import content_hash, normalize_text
 from knowledge_forge.config import get_settings
 from knowledge_forge.crawler import get_crawl_manager, store_text
@@ -202,8 +202,7 @@ def _clean_history(raw, turns: int) -> list[dict]:
 class RateLimiter:
     """Per-client sliding-window limiter for the expensive (LLM-backed) endpoints.
 
-    In-memory, so the limit applies per worker process; put a shared limiter (e.g. at the
-    reverse proxy) in front of multi-worker deployments that need a hard global cap.
+    Workers share a Redis window when configured, with a per-process fallback.
     """
 
     def __init__(self, per_minute: int) -> None:
@@ -214,13 +213,20 @@ class RateLimiter:
     def check(self, key: str) -> None:
         if self.per_minute <= 0:
             return
+        message = "Too many requests. Please wait a minute and try again."
+        allowed = try_rate_limit(key, self.per_minute)
+        if allowed is not None:
+            if not allowed:
+                raise RateLimitError(message)
+            return
+
         now = time.monotonic()
         with self._lock:
             window = self._hits[key]
             while window and now - window[0] > 60:
                 window.popleft()
             if len(window) >= self.per_minute:
-                raise RateLimitError("Too many requests. Please wait a minute and try again.")
+                raise RateLimitError(message)
             window.append(now)
             if len(self._hits) > 10_000:  # drop idle clients so memory stays bounded
                 for k in [k for k, v in self._hits.items() if not v or now - v[-1] > 60]:

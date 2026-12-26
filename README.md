@@ -177,6 +177,16 @@ gunicorn -c gunicorn.conf.py app:app            # production-style
 docker compose up --build                       # app + Qdrant + Redis on :8000
 ```
 
+### Rate limits across workers
+
+Point each worker at the same `REDIS_URL` to share one rolling 60-second window per client IP
+across LLM-backed endpoints. Docker Compose already sets this. Redis must allow Lua scripts
+(`EVAL`) and sorted sets. Idle counters expire after a minute.
+
+If Redis is unset or unavailable, each worker enforces its own in-memory limit. The local
+windows are independent of Redis, so requests during an outage can exceed the shared limit.
+Set `RATE_LIMIT_PER_MINUTE=0` to disable both paths.
+
 ## Configuration
 
 All settings come from environment variables. `.env.example` lists them all.
@@ -196,7 +206,7 @@ All settings come from environment variables. `.env.example` lists them all.
 | `VECTOR_STORE` | `local` | `local` (FAISS on disk in `DATA_DIR`) or `qdrant` |
 | `DATA_DIR` | `data` | |
 | `QDRANT_URL` / `QDRANT_API_KEY` / `QDRANT_COLLECTION` | `http://localhost:6333` / – / `knowledge_forge` | |
-| `REDIS_URL` | – | Optional; keeps caches consistent across workers |
+| `REDIS_URL` | – | Optional. Coordinates caches and rate limits across workers |
 | `MAX_UPLOAD_MB` | `50` | |
 | `ALLOW_PRIVATE_URLS` | `false` | Leave off unless you trust every user |
 | `CORS_ORIGINS` | – | Comma-separated; CORS is off when this is empty |
@@ -216,7 +226,7 @@ All settings come from environment variables. `.env.example` lists them all.
 | `YOUTUBE_LANGUAGES` | `en,en-US,en-GB` | Transcript language preference |
 | `YOUTUBE_METADATA_FALLBACK` | `false` | When a video has no transcript, ask Gemini to describe it (may be inaccurate) |
 | `PDF_OCR_MIN_CHARS` | `100` | Below this much extracted text a PDF is sent to Gemini for OCR |
-| `RATE_LIMIT_PER_MINUTE` | `30` | Per client IP, per worker, on LLM-backed endpoints; `0` disables |
+| `RATE_LIMIT_PER_MINUTE` | `30` | Per client IP on LLM-backed endpoints. Shared with Redis. `0` disables |
 | `TRUSTED_PROXIES` | `0` | Number of reverse proxies whose `X-Forwarded-*` headers to trust |
 | `FAISS_NPROBE` / `QDRANT_TIMEOUT_SECONDS` | `16` / `30` | |
 | `HOST` / `PORT` / `DEBUG` | `127.0.0.1` / `5000` / `false` | Dev server only |
@@ -261,7 +271,7 @@ CI (`.github/workflows/ci.yml`) runs ruff and then pytest on Python 3.10, 3.11 a
 - YouTube ingestion depends on public transcripts, and some videos have none or are blocked by region or bot checks.
 - JavaScript rendering is opt-in (`RENDER_JS`) and needs Playwright plus Chromium; without it, JavaScript-rendered pages may yield little text.
 - Retrieval quality has not been formally benchmarked.
-- The rate limiter is in memory, so the limit applies per worker process.
+- Without a working Redis connection, rate limits apply per worker process.
 
 ## Roadmap
 

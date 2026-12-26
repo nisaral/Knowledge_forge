@@ -112,6 +112,44 @@ def test_rate_limiter_unit():
     web.RateLimiter(0).check("x")  # disabled
 
 
+def test_rate_limiter_shares_redis_window(monkeypatch):
+    class FakeRedis:
+        def __init__(self):
+            self.hits = {}
+
+        def eval(self, script, numkeys, key, limit, member):
+            assert numkeys == 1
+            hits = self.hits.setdefault(key, set())
+            if len(hits) >= limit:
+                return 0
+            hits.add(member)
+            return 1
+
+    client = FakeRedis()
+    monkeypatch.setattr(cache, "_get_redis", lambda: client)
+    first, second = web.RateLimiter(2), web.RateLimiter(2)
+    first.check("client-a")
+    second.check("client-a")
+    with pytest.raises(RateLimitError):
+        first.check("client-a")
+    second.check("client-b")
+    web.RateLimiter(0).check("disabled")
+    assert len(client.hits) == 2
+    assert not first._hits and not second._hits
+
+
+def test_rate_limiter_uses_local_window_on_redis_error(monkeypatch):
+    class UnavailableRedis:
+        def eval(self, *args):
+            raise ConnectionError()
+
+    monkeypatch.setattr(cache, "_get_redis", UnavailableRedis)
+    limiter = web.RateLimiter(1)
+    limiter.check("client")
+    with pytest.raises(RateLimitError):
+        limiter.check("client")
+
+
 def _events(body: str):
     out = []
     for block in body.strip().split("\n\n"):
