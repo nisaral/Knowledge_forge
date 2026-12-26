@@ -1,9 +1,11 @@
-"""Redis-backed cache coordination for multi-instance BM25 sync."""
+"""Shared Redis coordination for BM25 caches and per-client rate limits."""
 from __future__ import annotations
 
+import hashlib
 import logging
 import threading
 import time
+import uuid
 
 from knowledge_forge.config import get_settings
 
@@ -40,6 +42,34 @@ def _get_redis():
             logger.warning("Redis unavailable (%s); using in-process cache only.", type(exc).__name__)
             _redis_failed_at = time.monotonic()
             return None
+
+
+# One atomic check per request. Use the Redis clock across workers and a unique
+# member per hit, including when two requests arrive in the same microsecond.
+_RATE_LIMIT_SCRIPT = """
+local clock = redis.call('TIME')
+local now = clock[1] * 1000000 + clock[2]
+redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now - 60000000)
+if redis.call('ZCARD', KEYS[1]) >= tonumber(ARGV[1]) then
+    return 0
+end
+redis.call('ZADD', KEYS[1], now, ARGV[2])
+redis.call('EXPIRE', KEYS[1], 60)
+return 1
+"""
+
+
+def try_rate_limit(key: str, per_minute: int) -> bool | None:
+    """Return True for admission, False for rejection, or None for local fallback."""
+    client = _get_redis()
+    if client is None:
+        return None
+    identifier = hashlib.sha256(key.encode()).hexdigest()
+    try:
+        return bool(client.eval(_RATE_LIMIT_SCRIPT, 1, f"kf:rate:{identifier}", per_minute, uuid.uuid4().hex))
+    except Exception as exc:
+        logger.warning("Redis rate limit unavailable (%s), using local limits.", type(exc).__name__)
+        return None
 
 
 def get_kb_version() -> int:
