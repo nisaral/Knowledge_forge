@@ -381,7 +381,7 @@
       state.sources = data.sources || [];
       if (state.scope && !state.sources.some((s) => s.source === state.scope)) state.scope = null;
       const chunks = data.stats?.chunks ?? state.sources.reduce((a, s) => a + s.chunks, 0);
-      const model = data.provider === "ollama" ? "local model" : "Gemini";
+      const model = { ollama: "local model", openai_compat: "OpenAI-compatible model", groq: "Groq", mistral: "Mistral" }[data.provider] || "Gemini";
       $("#kb-stats").textContent = `${chunks} chunk${chunks === 1 ? "" : "s"} · ${data.stats?.backend || "local"} store · ${model}`;
       $("#key-banner").hidden = data.gemini_configured !== false;
       applyRenderJs(data.render_js);

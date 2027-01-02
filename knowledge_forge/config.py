@@ -48,6 +48,7 @@ def _str_env(name: str, default: str = "") -> str:
 _TRUE = ("1", "true", "yes", "on")
 _FALSE = ("0", "false", "no", "off")
 RENDER_JS_MODES = ("auto", "always", "never")
+OPENAI_DEFAULT_BASE_URL = "https://api.openai.com/v1"
 
 
 def _bool_env(name: str, default: bool) -> bool:
@@ -72,7 +73,8 @@ class Settings:
     cors_origins: tuple[str, ...] = ()
 
     # Models. LLM_PROVIDER=ollama runs generation and embeddings on a local Ollama server.
-    # LLM_PROVIDER=openai_compat | groq | mistral uses any OpenAI-compatible chat completions API.
+    # LLM_PROVIDER=openai_compat | groq | mistral uses any OpenAI-compatible chat completions API
+    # (``openai`` is accepted as an alias of ``openai_compat``).
     llm_provider: str = "gemini"
     ollama_url: str = "http://localhost:11434"
     ollama_model: str = "qwen2.5:7b"
@@ -80,6 +82,7 @@ class Settings:
     openai_base_url: str = ""
     openai_api_key: str = ""
     openai_model: str = ""
+    openai_embed_model: str = ""  # optional: when set, embeddings use the provider's /embeddings too
     embed_model: str = "models/gemini-embedding-001"
     embed_fallback_models: tuple[str, ...] = ("models/gemini-embedding-001",)
     gen_model: str = "gemini-3.6-flash"
@@ -198,9 +201,22 @@ class Settings:
         return self.llm_provider in ("openai_compat", "groq", "mistral")
 
     @property
+    def openai_configured(self) -> bool:
+        """An API key is set, or ``openai_compat`` points at a custom (e.g. local, keyless) server."""
+        if not self.openai_compat:
+            return False
+        custom_server = self.llm_provider == "openai_compat" and self.openai_base_url != OPENAI_DEFAULT_BASE_URL
+        return bool(self.openai_api_key) or custom_server
+
+    @property
+    def openai_embeddings(self) -> bool:
+        """Embeddings go to the OpenAI-compatible ``/embeddings`` endpoint (opt-in via ``OPENAI_EMBED_MODEL``)."""
+        return self.openai_compat and bool(self.openai_embed_model)
+
+    @property
     def model_configured(self) -> bool:
         """A model is available: local Ollama, OpenAI-compatible API, or a Gemini key."""
-        return self.local_models or (self.openai_compat and bool(self.openai_api_key)) or self.gemini_configured
+        return self.local_models or self.openai_configured or self.gemini_configured
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -237,6 +253,8 @@ class Settings:
             vector_store = "local"
 
         provider = _str_env("LLM_PROVIDER", "gemini").lower()
+        if provider == "openai":  # alias
+            provider = "openai_compat"
         if provider not in ("gemini", "ollama", "openai_compat", "groq", "mistral"):
             logger.warning("Unknown LLM_PROVIDER=%r; using 'gemini'.", provider)
             provider = "gemini"
@@ -244,7 +262,7 @@ class Settings:
         default_base = {
             "groq": "https://api.groq.com/openai/v1",
             "mistral": "https://api.mistral.ai/v1",
-        }.get(provider, "https://api.openai.com/v1")
+        }.get(provider, OPENAI_DEFAULT_BASE_URL)
         default_model = {
             "groq": "llama-3.3-70b-versatile",
             "mistral": "mistral-small-latest",
@@ -263,6 +281,7 @@ class Settings:
             openai_base_url=_str_env("OPENAI_BASE_URL", default_base).rstrip("/"),
             openai_api_key=oa_key,
             openai_model=_str_env("OPENAI_MODEL", default_model),
+            openai_embed_model=_str_env("OPENAI_EMBED_MODEL"),
             gemini_api_key=_str_env("GEMINI_API_KEY") or _str_env("GOOGLE_API_KEY"),
             cors_origins=cors,
             embed_model=_str_env("EMBED_MODEL", "models/gemini-embedding-001"),

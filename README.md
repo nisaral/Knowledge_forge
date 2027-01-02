@@ -32,7 +32,8 @@ KnowledgeForge is a small FastAPI app for retrieval-augmented learning. You add 
 transcripts, pasted text, PDFs, Markdown, Anki decks, audio, video and images), then chat with them and get cited
 answers. It can also produce summaries, flashcards, quizzes, Mermaid flowcharts, entity lists and topic
 clusters. Gemini handles embeddings and generation by default; set `LLM_PROVIDER=ollama` to run everything
-on local models instead, with no key and nothing leaving your machine.
+on local models instead, with no key and nothing leaving your machine, or `LLM_PROVIDER=openai_compat`, `groq` or
+`mistral` to use an OpenAI-compatible API.
 
 The Learn tab hides nothing. You can see the concept graph it teaches from, where every prerequisite link came
 from, and why each item is in today's block. You can correct the order, and export your progress, the graph
@@ -116,7 +117,8 @@ They are maintained, but new work goes into the research workbench above.
 - **Learn (proactive tutor):** instead of waiting for a question, the Learn tab plans your next 20–45 minute block. It builds a prerequisite order over the concepts in your sources, tracks how well you know each one, and picks due reviews first, then gaps under topics you keep missing, then new topics once what they build on is in place. Each lesson is short on purpose (a goal, an explanation capped at 60–120 words with `[n]` citations, one example and three questions). "Go deeper" gives a longer version only when you ask. See [How the tutor works](#how-the-tutor-works).
 - **Open by default:** the prerequisite graph, the planner's rules and choices, and your learner data are all visible and exportable: progress as JSON, the graph as JSON or GraphML (Gephi, yEd, Cytoscape, networkx), cards for Anki, and the whole knowledge base as a domain pack someone else can import.
 - **Local models:** `LLM_PROVIDER=ollama` moves generation and embeddings to an Ollama server, so chat, the graph and the Learn loop run offline once your sources are in.
-- **Ingestion:** web pages (SSRF-guarded, re-checked on every redirect), YouTube transcripts, text, `.txt`/`.md`, PDFs (PyMuPDF, with a Gemini fallback for scanned files), and audio, video and images (Gemini file API; not available with local models).
+- **OpenAI-compatible APIs:** `LLM_PROVIDER=openai_compat` (or `groq`, `mistral`) sends generation, streamed chat and, optionally, embeddings to OpenAI, Groq, Mistral or any server that speaks the same API (vLLM, LM Studio, llama.cpp server, Ollama's `/v1`). See [OpenAI-compatible APIs](#openai-compatible-apis).
+- **Ingestion:** web pages (SSRF-guarded, re-checked on every redirect), YouTube transcripts, text, `.txt`/`.md`, PDFs (PyMuPDF, with a Gemini fallback for scanned files), and audio, video and images (Gemini file API; not available with `ollama`, and with the OpenAI-compatible providers only when `GEMINI_API_KEY` is also set).
 - **Hybrid retrieval:** BM25 and dense (FAISS or Qdrant) scores are fused with weights. An optional Gemini re-rank step follows. Chunks are deduplicated by content hash.
 - **Grounded chat:** answers carry `[n]` citations that link to source snippets. Multi-turn history is stored in the browser (localStorage), and you can scope a chat to a single source.
 - **Study tools:** summary; a scored multiple-choice quiz with explanations and review (`mock_test` is an alias); a flip-card flashcard deck with progress, shuffle and keyboard control; Mermaid flowcharts and mind maps with zoom, pan, fit, and SVG/PNG export; storyboard; study plan; entity extraction and topic clustering (k-means plot).
@@ -149,7 +151,7 @@ flowchart LR
 | `knowledge_forge/ingestion.py` | URL validation, crawling, transcripts and file extraction |
 | `knowledge_forge/knowledge_base.py` | Chunk storage, deduplication and hybrid search |
 | `knowledge_forge/vector_store/` | Local FAISS store and Qdrant store |
-| `knowledge_forge/llm.py`, `prompts.py` | Gemini calls with retries, and prompt templates |
+| `knowledge_forge/llm.py`, `prompts.py` | Model calls on the configured provider with retries, and prompt templates |
 | `knowledge_forge/learning.py` | Prerequisite path, learner model (BKT + SM-2), session planner, lessons and grading |
 | `knowledge_forge/exports.py` | Concept graph as JSON/GraphML and Anki cards |
 | `knowledge_forge/packs.py` | Domain packs: validate, list, install, export and import |
@@ -158,6 +160,7 @@ flowchart LR
 | `knowledge_forge/research/` | Research workbench: extractors, entity resolution, truth discovery, graph analysis, bundles, arXiv |
 | `knowledge_forge/mcp_server.py` | MCP server over the workbench |
 | `knowledge_forge/ollama.py` | Local generation and embeddings through Ollama (`LLM_PROVIDER=ollama`) |
+| `knowledge_forge/openai_compat.py` | Generation, streaming and embeddings through any OpenAI-compatible API (`LLM_PROVIDER=openai_compat`, `groq`, `mistral`) |
 
 ## How the tutor works
 *(The tutor is the original app, kept as a study mode on the same graph.)*
@@ -215,9 +218,87 @@ docker compose --profile local exec ollama ollama pull nomic-embed-text
 
 The `local` profile starts an `ollama` service next to the app (Qdrant and Redis start either way). The app is told `LLM_PROVIDER=ollama` and `OLLAMA_URL=http://ollama:11434`, so generation and embeddings stay inside the Compose network and nothing leaves your machine. Models are kept in a named `ollama_data` volume, so you only pull them once. Once both pulls finish, the Learn loop works with no restart and no API key. Without the profile (`docker compose up`) the app runs exactly as before on Gemini. Stop everything, Ollama included, with `docker compose --profile local down`.
 
+## OpenAI-compatible APIs
+
+`LLM_PROVIDER=openai_compat` sends chat and generation to `OPENAI_BASE_URL` through `/chat/completions`. That works
+with OpenAI and with servers that copy its API: vLLM, LM Studio, llama.cpp server, or Ollama's `/v1` endpoint.
+`LLM_PROVIDER=openai` is accepted as an alias. `groq` and `mistral` are presets with their own base URL, default
+model and key variable:
+
+| Provider | Default `OPENAI_BASE_URL` | Default `OPENAI_MODEL` | Key |
+|---|---|---|---|
+| `openai_compat` | `https://api.openai.com/v1` | `gpt-4o-mini` | `OPENAI_API_KEY`; not needed when `OPENAI_BASE_URL` points at another server, e.g. a local one |
+| `groq` | `https://api.groq.com/openai/v1` | `llama-3.3-70b-versatile` | `OPENAI_API_KEY` or `GROQ_API_KEY` |
+| `mistral` | `https://api.mistral.ai/v1` | `mistral-small-latest` | `OPENAI_API_KEY` or `MISTRAL_API_KEY` |
+
+The key is sent only as a bearer token. Chat answers are streamed as they are generated.
+
+```bash
+# OpenAI, with OpenAI embeddings
+LLM_PROVIDER=openai_compat OPENAI_API_KEY=sk-... \
+  OPENAI_EMBED_MODEL=text-embedding-3-small EMBED_DIM=1536 python app.py
+
+# Groq (no embeddings endpoint: retrieval is BM25 only, or uses Gemini if GEMINI_API_KEY is set)
+LLM_PROVIDER=groq GROQ_API_KEY=gsk_... python app.py
+
+# A local server, e.g. Ollama's OpenAI-compatible endpoint (no key)
+LLM_PROVIDER=openai_compat OPENAI_BASE_URL=http://localhost:11434/v1 OPENAI_MODEL=qwen2.5:7b \
+  OPENAI_EMBED_MODEL=nomic-embed-text python app.py
+```
+
+With Docker Compose, export the same variables before `docker compose up`. Compose passes the `OPENAI_*`,
+`GROQ_API_KEY` and `MISTRAL_API_KEY` variables, `EMBED_DIM` (default `768`), `LLM_TEMPERATURE` (default `0.3`) and
+`QDRANT_COLLECTION` (default `knowledge_forge`) through to the app.
+
+**Embeddings.** Set `OPENAI_EMBED_MODEL` to embed through the provider's `/embeddings` endpoint, for example
+`text-embedding-3-small` (OpenAI), `mistral-embed` (Mistral, `EMBED_DIM=1024`) or `nomic-embed-text` (Ollama).
+Groq has no embeddings endpoint. Without `OPENAI_EMBED_MODEL`, embeddings use Gemini when `GEMINI_API_KEY` is set;
+otherwise the app runs in zero-key mode and retrieval is BM25 (keyword) only.
+
+**When data is sent to Google.** With an OpenAI-compatible provider, Gemini is used only if `GEMINI_API_KEY` is set,
+and then only for:
+- embeddings, when `OPENAI_EMBED_MODEL` is empty: the text of your sources and your questions;
+- audio, video, image and scanned-PDF ingestion: those files (without `GEMINI_API_KEY` they are refused).
+
+Leave `GEMINI_API_KEY` unset to keep everything on the OpenAI-compatible server.
+
+**Embedding models and re-indexing.** `EMBED_DIM` must equal the size of the vectors your embedding model returns,
+for example 1536 for `text-embedding-3-small`, 3072 for `text-embedding-3-large` and 768 for `nomic-embed-text`.
+The app does not ask the server to shorten vectors (not every server supports it). A mismatch stops with a
+message naming the right value. The chosen model must be an embedding model; a chat model on `/embeddings` fails.
+
+Vectors from different embedding models can't be compared, so a knowledge base built with one model can't be
+searched with another. When you change `LLM_PROVIDER`, `OPENAI_EMBED_MODEL` or `EMBED_DIM`, point the app at a new,
+empty store and re-add your sources there. Your old store is left untouched, and you can switch back to it later:
+
+1. Pick a new store. With Qdrant (as in Docker Compose), set a new collection name, e.g.
+   `QDRANT_COLLECTION=knowledge_forge_openai_1536`; the app creates it on first use. With the local FAISS store
+   (`VECTOR_STORE=local`), set a new `DATA_DIR`. `DATA_DIR` also holds Learn progress and study-order edits: they
+   stay in the old directory, and the new one starts without them.
+2. Set the new provider, model names and `EMBED_DIM`, then restart the app (`docker compose up -d` recreates the app
+   container with the new settings).
+3. Re-add your sources (web pages, files, packs). Nothing needs deleting: Docker volumes and the old collection or
+   data directory stay as they are.
+
+**Compatibility limits.**
+- JSON output (quizzes, flashcards, the graph, the Learn tab) is requested with `response_format: {"type": "json_object"}`.
+  OpenAI, vLLM and Ollama accept it. Servers that don't (some support only `json_schema`) answer HTTP 400. Features
+  with a text-based fallback then use it; the others show an error.
+- `LLM_TEMPERATURE` (default `0.3`) is always sent, and `LLM_MAX_OUTPUT_TOKENS` is sent as `max_tokens` when set.
+  Models that accept only their default temperature, such as OpenAI's reasoning models, reject this: set
+  `LLM_TEMPERATURE=1` for them and leave `LLM_MAX_OUTPUT_TOKENS` at `0`.
+- On Groq, when a model's output fails Groq's JSON-mode check (`json_validate_failed`), the request is sent once
+  more without `response_format`. Models whose name contains `gpt-oss` are sent `reasoning_effort: "low"`.
+- Calls use `GEMINI_TIMEOUT_SECONDS` as their timeout. Timeouts, broken or incomplete responses, empty answers and
+  HTTP errors other than the ones below are retried with backoff (`LLM_MAX_RETRIES`); streamed chat is not retried.
+  A 429 is reported as a rate limit and not retried. An unreachable server, an unusable `OPENAI_BASE_URL` and
+  401/403/404 stop at once with a message naming the setting to fix. Error messages never include the API key or the
+  server's response body.
+- `/api/ready` reports the provider and whether a model is configured. It doesn't call the server.
+
 ## Setup
 
-Requires Python 3.10–3.12 and either a [Gemini API key](https://aistudio.google.com/) or [local models](#local-models).
+Requires Python 3.10–3.12 and a [Gemini API key](https://aistudio.google.com/), [local models](#local-models) or an [OpenAI-compatible API](#openai-compatible-apis).
 
 ```bash
 git clone https://github.com/nisaral/Knowledge_forge.git
@@ -251,11 +332,14 @@ All settings come from environment variables. `.env.example` lists them all.
 
 | Variable | Default | Notes |
 |---|---|---|
-| `GEMINI_API_KEY` | – | Required unless `LLM_PROVIDER=ollama` (`GOOGLE_API_KEY` is also accepted) |
-| `LLM_PROVIDER` | `gemini` | `ollama` runs generation and embeddings on a local Ollama server |
+| `GEMINI_API_KEY` | – | Required when `LLM_PROVIDER=gemini` (`GOOGLE_API_KEY` is also accepted). Optional with the OpenAI-compatible providers: see [when data is sent to Google](#openai-compatible-apis) |
+| `LLM_PROVIDER` | `gemini` | `gemini`, `ollama` (a local Ollama server), or `openai_compat` (alias `openai`), `groq`, `mistral` (OpenAI-compatible APIs) |
 | `OLLAMA_URL` / `OLLAMA_MODEL` / `OLLAMA_EMBED_MODEL` | `http://localhost:11434` / `qwen2.5:7b` / `nomic-embed-text` | Used when `LLM_PROVIDER=ollama` |
-| `GEN_MODEL` / `EMBED_MODEL` | `gemini-3.6-flash` / `models/gemini-embedding-001` | |
-| `EMBED_DIM` | `768` | |
+| `OPENAI_BASE_URL` / `OPENAI_MODEL` | per provider | See [OpenAI-compatible APIs](#openai-compatible-apis) |
+| `OPENAI_API_KEY` / `GROQ_API_KEY` / `MISTRAL_API_KEY` | – | Sent as a bearer token. Optional for `openai_compat` with a custom `OPENAI_BASE_URL` |
+| `OPENAI_EMBED_MODEL` | – | Optional. Embeds through the provider's `/embeddings`; when empty, Gemini (if `GEMINI_API_KEY` is set) or BM25 only |
+| `GEN_MODEL` / `EMBED_MODEL` | `gemini-3.6-flash` / `models/gemini-embedding-001` | Gemini only |
+| `EMBED_DIM` | `768` | Must match the embedding model's vector size; re-add your sources after changing it |
 | `CHUNK_SIZE` / `CHUNK_OVERLAP` | `400` / `50` | In words |
 | `SEMANTIC_WEIGHT` / `BM25_WEIGHT` | `0.7` / `0.3` | Fusion weights |
 | `TOP_K_COARSE` / `TOP_K_FINAL` | `12` / `5` | |
@@ -271,7 +355,7 @@ All settings come from environment variables. `.env.example` lists them all.
 | `MIN_RELEVANCE` | `0.0` | Drop fused hits scoring below this (0–1) |
 | `EMBED_FALLBACK_MODELS` | `models/gemini-embedding-001` | Comma-separated embedding models to try if `EMBED_MODEL` is unavailable |
 | `LLM_TEMPERATURE` / `LLM_MAX_OUTPUT_TOKENS` | `0.3` / `0` (model default) | |
-| `GEMINI_TIMEOUT_SECONDS` | `60` | Per-request timeout for Gemini calls |
+| `GEMINI_TIMEOUT_SECONDS` | `60` | Per-request timeout for model calls (all providers) |
 | `LLM_MAX_RETRIES` / `LLM_RETRY_BASE_SECONDS` / `LLM_RETRY_MAX_SECONDS` | `3` / `1.0` / `8.0` | Exponential backoff with jitter on 408/429/5xx and timeouts |
 | `SUMMARY_MAX_CHARS` / `ENTITY_MAX_CHARS` | `24000` / `6000` | Context budget, sampled evenly across sources |
 | `CLUSTER_MIN_CHUNKS` / `CLUSTER_MAX_TOPICS` | `5` / `5` | Topic map |
@@ -322,7 +406,7 @@ CI (`.github/workflows/ci.yml`) runs ruff and then pytest on Python 3.10, 3.11 a
 
 ## Limitations
 
-- Model providers are Gemini and Ollama. The local path is tested against a mocked Ollama API, and answer quality depends on the local model you pick.
+- Model providers are Gemini, Ollama and OpenAI-compatible APIs. The Ollama and OpenAI-compatible paths are tested against mocked HTTP APIs, and answer quality depends on the model you pick.
 - The `local` store keeps everything in one process, so use `qdrant` (plus `REDIS_URL`) when running several gunicorn workers.
 - There is no authentication or multi-tenancy. Every visitor shares one knowledge base.
 - Learn progress is keyed by a browser-stored id, not an account, and study-order edits apply to everyone sharing the knowledge base.
@@ -337,7 +421,6 @@ CI (`.github/workflows/ci.yml`) runs ruff and then pytest on Python 3.10, 3.11 a
 
 - Add per-user workspaces and authentication.
 - Run ingestion as background jobs with progress reporting.
-- More providers: an OpenAI-compatible endpoint (vLLM, llama.cpp server, LM Studio).
 - Import Markdown vaults as graph nodes, and an MCP server so other local tools can query the graph and update mastery.
 - Exam mode: timed blocks and long-answer practice with rubric feedback.
 - Daily digest delivered outside the app (email or notification), not only at the top of the Learn tab.

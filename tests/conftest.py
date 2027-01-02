@@ -1,4 +1,5 @@
 import hashlib
+import os
 
 import numpy as np
 import pytest
@@ -21,9 +22,12 @@ def fake_vectors(texts):
 
 @pytest.fixture(autouse=True)
 def isolated_env(tmp_path, monkeypatch):
-    """Every test gets a clean data dir, a fake key and no Redis/Qdrant."""
-    for name in ("REDIS_URL", "QDRANT_URL", "CORS_ORIGINS", "GOOGLE_API_KEY"):
+    """Every test gets a clean data dir, a fake key, no Redis/Qdrant and none of the developer's provider settings."""
+    for name in ("REDIS_URL", "QDRANT_URL", "CORS_ORIGINS", "GOOGLE_API_KEY", "LLM_PROVIDER", "LLM_TEMPERATURE",
+                 "GROQ_API_KEY", "MISTRAL_API_KEY"):
         monkeypatch.delenv(name, raising=False)
+    for name in [n for n in os.environ if n.startswith("OPENAI_")]:  # a developer's own OpenAI settings
+        monkeypatch.delenv(name)
     monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     monkeypatch.setenv("VECTOR_STORE", "local")

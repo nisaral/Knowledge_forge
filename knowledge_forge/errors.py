@@ -46,7 +46,13 @@ class NotFoundError(KnowledgeForgeError):
 MISSING_KEY_MESSAGE = (
     "GEMINI_API_KEY is not set. Create a key at https://aistudio.google.com/apikey and "
     "export it (or add it to a local .env file), then restart the server. To run on local models "
-    "instead, set LLM_PROVIDER=ollama."
+    "instead, set LLM_PROVIDER=ollama; for an OpenAI-compatible API, set LLM_PROVIDER=openai_compat, groq or mistral."
+)
+
+OPENAI_MISSING_MODEL_MESSAGE = (
+    "No API key is set for the OpenAI-compatible provider. Set OPENAI_API_KEY (or GROQ_API_KEY / MISTRAL_API_KEY "
+    "for LLM_PROVIDER=groq / mistral), or, with LLM_PROVIDER=openai_compat, point OPENAI_BASE_URL at a server "
+    "that needs no key, then restart the server."
 )
 
 

@@ -1,4 +1,5 @@
-"""Embedding helpers (Gemini or a local Ollama model) with retry, model fallback and batch resilience."""
+"""Embedding helpers (Gemini, a local Ollama model or an OpenAI-compatible API) with retry, model fallback
+and batch resilience."""
 from __future__ import annotations
 
 import logging
@@ -7,7 +8,7 @@ from collections import OrderedDict
 
 import numpy as np
 
-from knowledge_forge import gemini, ollama
+from knowledge_forge import gemini, ollama, openai_compat
 from knowledge_forge.config import get_settings
 from knowledge_forge.errors import ConfigurationError, KnowledgeForgeError, LLMError, RateLimitError
 from knowledge_forge.llm import ensure_model_configured
@@ -25,6 +26,8 @@ def _model_candidates() -> list[str]:
     settings = get_settings()
     if settings.local_models:
         return [settings.ollama_embed_model]
+    if settings.openai_embeddings:
+        return [settings.openai_embed_model]
     seen: set[str] = set()
     out: list[str] = []
     for m in (settings.embed_model, *settings.embed_fallback_models):
@@ -58,6 +61,8 @@ def _embed_raw(texts: list[str], model: str, task: str) -> np.ndarray:
     prepared, task_type = _prepare(texts, model, task)
     if get_settings().local_models:
         vectors = ollama.embed(prepared, model)
+    elif get_settings().openai_embeddings:
+        vectors = openai_compat.embed(prepared, model)
     else:
         vectors = gemini.embed(prepared, model, task_type, dim)
     if len(vectors) != len(texts):
@@ -77,9 +82,9 @@ def _resolve_active_model() -> str:
             return _active_model
         ensure_model_configured()
         settings = get_settings()
-        if settings.openai_compat and not settings.gemini_configured:
+        if settings.openai_compat and not settings.openai_embeddings and not settings.gemini_configured:
             raise ConfigurationError(
-                "OpenAI-compatible providers use BM25 retrieval unless GEMINI_API_KEY is also set."
+                "OpenAI-compatible providers use BM25 retrieval unless OPENAI_EMBED_MODEL or GEMINI_API_KEY is set."
             )
         last: Exception | None = None
         for model in _model_candidates():

@@ -6,17 +6,22 @@ import logging
 import re
 from collections.abc import Iterator
 
-from knowledge_forge import gemini, ollama
+from knowledge_forge import gemini, ollama, openai_compat
 from knowledge_forge.config import get_settings
-from knowledge_forge.errors import MISSING_KEY_MESSAGE, ConfigurationError, LLMError
+from knowledge_forge.errors import MISSING_KEY_MESSAGE, OPENAI_MISSING_MODEL_MESSAGE, ConfigurationError, LLMError
 
 logger = logging.getLogger(__name__)
+
+
+def missing_model_message() -> str:
+    """What to set when :attr:`Settings.model_configured` is false, for the configured provider."""
+    return OPENAI_MISSING_MODEL_MESSAGE if get_settings().openai_compat else MISSING_KEY_MESSAGE
 
 
 def ensure_model_configured() -> None:
     """Fail fast with a clear message when there is no model to call."""
     if not get_settings().model_configured:
-        raise ConfigurationError(MISSING_KEY_MESSAGE)
+        raise ConfigurationError(missing_model_message())
 
 
 def ensure_gemini_configured() -> None:
@@ -24,47 +29,11 @@ def ensure_gemini_configured() -> None:
     settings = get_settings()
     if settings.local_models:
         raise ConfigurationError("Audio, video and image sources need Gemini. Local models take text only.")
+    if settings.openai_compat and not settings.gemini_api_key:
+        # With a Gemini key these sources go to Gemini even under an OpenAI-compatible provider (documented).
+        raise ConfigurationError(openai_compat.TEXT_ONLY_MESSAGE)
     if not settings.gemini_api_key:
         raise ConfigurationError(MISSING_KEY_MESSAGE)
-
-
-def _openai_compat_generate(prompt: str, system: str | None = None, json_mode: bool = False) -> str:
-    import requests
-
-    settings = get_settings()
-    messages = []
-    if system:
-        messages.append({"role": "system", "content": system})
-    messages.append({"role": "user", "content": prompt})
-    body: dict = {
-        "model": settings.openai_model,
-        "messages": messages,
-        "temperature": settings.llm_temperature,
-    }
-    if json_mode:
-        body["response_format"] = {"type": "json_object"}
-    if "gpt-oss" in settings.openai_model:
-        body["reasoning_effort"] = "low"
-    if settings.llm_max_output_tokens > 0:
-        body["max_tokens"] = settings.llm_max_output_tokens
-    resp = requests.post(
-        f"{settings.openai_base_url}/chat/completions",
-        headers={"Authorization": f"Bearer {settings.openai_api_key}", "Content-Type": "application/json"},
-        json=body,
-        timeout=settings.gemini_timeout_seconds,
-    )
-    if resp.status_code == 400 and json_mode and "json_validate_failed" in resp.text:
-        body.pop("response_format", None)
-        resp = requests.post(
-            f"{settings.openai_base_url}/chat/completions",
-            headers={"Authorization": f"Bearer {settings.openai_api_key}", "Content-Type": "application/json"},
-            json=body,
-            timeout=settings.gemini_timeout_seconds,
-        )
-    if resp.status_code >= 400:
-        raise LLMError(f"Provider error ({resp.status_code}): {resp.text[:200]}")
-    data = resp.json()
-    return (data.get("choices") or [{}])[0].get("message", {}).get("content", "") or ""
 
 
 def generate_content(prompt: str, system: str | None = None, json_mode: bool = False) -> str:
@@ -75,7 +44,7 @@ def generate_content(prompt: str, system: str | None = None, json_mode: bool = F
         return gemini.with_retries(lambda: ollama.generate(prompt, system=system, json_mode=json_mode), "generation")
     if settings.openai_compat:
         return gemini.with_retries(
-            lambda: _openai_compat_generate(prompt, system=system, json_mode=json_mode), "generation"
+            lambda: openai_compat.generate(prompt, system=system, json_mode=json_mode), "generation"
         )
     return gemini.generate(prompt, system=system, json_mode=json_mode)
 
@@ -86,7 +55,7 @@ def stream_content(prompt: str, system: str | None = None) -> Iterator[str]:
     if settings.local_models:
         return ollama.generate_stream(prompt, system=system)
     if settings.openai_compat:
-        return iter([generate_content(prompt, system=system)])
+        return openai_compat.generate_stream(prompt, system=system)
     return gemini.generate_stream(prompt, system=system)
 
 

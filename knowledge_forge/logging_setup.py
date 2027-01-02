@@ -71,7 +71,7 @@ def configure_logging(settings: Settings | None = None, force: bool = False) -> 
         handler.setFormatter(JsonFormatter())
     else:
         handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s"))
-    handler.addFilter(RedactingFilter([settings.gemini_api_key, settings.qdrant_api_key]))
+    handler.addFilter(RedactingFilter([settings.gemini_api_key, settings.openai_api_key, settings.qdrant_api_key]))
     for old in [h for h in root.handlers if getattr(h, "_kf", False)]:
         root.removeHandler(old)
     handler._kf = True  # type: ignore[attr-defined]

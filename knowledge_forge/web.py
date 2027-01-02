@@ -40,7 +40,6 @@ from knowledge_forge.chunking import content_hash, normalize_text
 from knowledge_forge.config import get_settings
 from knowledge_forge.crawler import get_crawl_manager, store_text
 from knowledge_forge.errors import (
-    MISSING_KEY_MESSAGE,
     EmptyKnowledgeBase,
     IngestionError,
     KnowledgeForgeError,
@@ -63,6 +62,7 @@ from knowledge_forge.llm import (
     clean_label,
     ensure_model_configured,
     generate_content,
+    missing_model_message,
     normalize_mermaid,
     parse_json_output,
     stream_content,
@@ -464,7 +464,7 @@ def create_app(kb: KnowledgeBase | None = None) -> FastAPI:
                            allow_headers=["*"])
 
     if not settings.model_configured:
-        logger.warning(MISSING_KEY_MESSAGE)
+        logger.warning(missing_model_message())
 
     def get_kb() -> KnowledgeBase:
         return kb if kb is not None else get_knowledge_base()
